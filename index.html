@@ -142,7 +142,13 @@ function salmanCallback(result) {
 
   if (result && result.reply) {
     addMessage(result.reply, "ai");
+const speech = new SpeechSynthesisUtterance(result.reply);
+speech.lang = "hi-IN";
+speech.rate = 0.95;
+speech.pitch = 1.15;
 
+window.speechSynthesis.cancel();
+window.speechSynthesis.speak(speech);
     history.push(
       { role: "user", text: input.dataset.lastMessage },
       { role: "assistant", text: result.reply }
