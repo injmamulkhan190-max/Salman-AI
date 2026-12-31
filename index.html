@@ -108,7 +108,7 @@ body {
     type="text"
     placeholder="Yahan apna message likhein..."
     autocomplete="off"
-  >
+    > <button id="micBtn" type="button">🎤</button>
   <button id="sendBtn">Send</button>
 </div>
 
@@ -210,7 +210,40 @@ input.addEventListener("keydown", function(event) {
   if (event.key === "Enter") {
     sendMessage();
   }
-});
+}); const micBtn = document.getElementById("micBtn");
+
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (SpeechRecognition) {
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = "hi-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  micBtn.addEventListener("click", function() {
+    recognition.start();
+    micBtn.textContent = "🎙️ सुन रहा हूँ...";
+  });
+
+  recognition.onresult = function(event) {
+    input.value = event.results[0][0].transcript;
+    micBtn.textContent = "🎤";
+    sendMessage();
+  };
+
+  recognition.onend = function() {
+    micBtn.textContent = "🎤";
+  };
+
+  recognition.onerror = function() {
+    micBtn.textContent = "🎤";
+    alert("Microphone mein dikkat hai. Dobara koshish karein.");
+  };
+} else {
+  micBtn.textContent = "Mic not supported";
+}
 </script>
 <script>
 if ("serviceWorker" in navigator) {
