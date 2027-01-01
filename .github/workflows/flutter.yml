@@ -1,0 +1,37 @@
+
+name: Generate Flutter Platforms
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android and iOS
+        run: |
+          flutter create \
+            --platforms=android,ios \
+            --project-name=salman_ai \
+            --org=com.salmanai \
+            .
+          rm -rf lib/android
+          flutter pub get
+
+      - name: Save Generated Files
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: Generate Android and iOS project
+          
