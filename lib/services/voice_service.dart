@@ -16,9 +16,7 @@ class VoiceService {
     await _tts.setVolume(1.0);
   }
 
-  Future<void> listen(
-    Function(String text) onResult,
-  ) async {
+  Future<void> listen(Function(String text) onResult) async {
     if (!isReady) {
       await initialize();
     }
@@ -27,7 +25,9 @@ class VoiceService {
       await _speech.listen(
         localeId: 'hi_IN',
         onResult: (result) {
-          onResult(result.recognizedWords);
+          if (result.finalResult) {
+            onResult(result.recognizedWords);
+          }
         },
       );
     }
