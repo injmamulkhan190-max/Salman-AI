@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'services/voice_service.dart';
 
@@ -29,9 +32,15 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final VoiceService voice = VoiceService();
 
+  final String apiUrl =
+      'https://script.google.com/macros/s/AKfycbwk-gS1mWxiOKhG-zun_cUC0uJ_uCeInDOtzhaUH2K_Di-6ClhzLq8qc-Qym99HXD2qYg/exec';
+
   String message = 'Namaste! Main Salman AI hoon.';
   bool ready = false;
   bool listening = false;
+  bool thinking = false;
+
+  final List<Map<String, String>> history = [];
 
   @override
   void initState() {
@@ -41,7 +50,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> setupVoice() async {
     await voice.initialize();
+
     if (!mounted) return;
+
     setState(() {
       ready = voice.isReady;
     });
@@ -52,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await setupVoice();
     }
 
-    if (!ready) {
+    if (!voice.isReady) {
       setState(() {
         message = 'Microphone permission check karo.';
       });
@@ -65,16 +76,86 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     await voice.listen((text) {
-      if (!mounted) return;
+      if (!mounted || text.trim().isEmpty) return;
+
       setState(() {
-        message = text;
+        listening = false;
+        message = 'Aapne kaha: $text';
       });
+
+      askGemini(text);
     });
+  }
+
+  Future<void> askGemini(String userMessage) async {
+    if (thinking) return;
+
+    setState(() {
+      thinking = true;
+      message = 'Salman AI soch raha hai...';
+    });
+
+    try {
+      final uri = Uri.parse(apiUrl).replace(
+        queryParameters: {
+          'callback': 'salmanTest',
+          'action': 'chat',
+          'message': userMessage,
+          'history': jsonEncode(history),
+        },
+      );
+
+      final client = HttpClient();
+      final request = await client.getUrl(uri);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      client.close();
+
+      final start = body.indexOf('(');
+      final end = body.lastIndexOf(')');
+
+      if (start == -1 || end <= start) {
+        throw Exception('Server ka jawab samajh nahi aaya.');
+      }
+
+      final data = jsonDecode(body.substring(start + 1, end));
+
+      if (data['error'] != null) {
+        throw Exception(data['error']);
+      }
+
+      final reply = data['reply']?.toString() ?? '';
+
+      if (reply.isEmpty) {
+        throw Exception('Gemini se jawab nahi mila.');
+      }
+
+      history.add({'role': 'user', 'text': userMessage});
+      history.add({'role': 'assistant', 'text': reply});
+
+      if (!mounted) return;
+
+      setState(() {
+        message = reply;
+        thinking = false;
+      });
+
+      await voice.speak(reply);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        message = 'Maaf karo, connection mein dikkat hai: $e';
+        thinking = false;
+      });
+    }
   }
 
   Future<void> stopListening() async {
     await voice.stopListening();
+
     if (!mounted) return;
+
     setState(() {
       listening = false;
     });
@@ -114,9 +195,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 30),
               ElevatedButton.icon(
-                onPressed: listening
-                    ? stopListening
-                    : startListening,
+                onPressed: thinking
+                    ? null
+                    : listening
+                        ? stopListening
+                        : startListening,
                 icon: Icon(
                   listening ? Icons.stop : Icons.mic,
                 ),
@@ -126,8 +209,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 15),
               Text(
-                ready ? 'Voice system ready' : 'Preparing voice system...',
-                style: const TextStyle(color: Colors.lightBlueAccent),
+                thinking
+                    ? 'Gemini se jawab aa raha hai...'
+                    : ready
+                        ? 'Voice system ready'
+                        : 'Preparing voice system...',
+                style: const TextStyle(
+                  color: Colors.lightBlueAccent,
+                ),
               ),
             ],
           ),
